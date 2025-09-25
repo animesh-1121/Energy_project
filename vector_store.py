@@ -139,7 +139,13 @@ class VectorStore:
             
             # Format results
             search_results = []
-            if results['documents'] and results['documents'][0]:
+            if (results and 'documents' in results and results['documents'] and 
+                len(results['documents']) > 0 and results['documents'][0] and
+                'metadatas' in results and results['metadatas'] and 
+                len(results['metadatas']) > 0 and results['metadatas'][0] and
+                'distances' in results and results['distances'] and
+                len(results['distances']) > 0 and results['distances'][0]):
+                
                 for i in range(len(results['documents'][0])):
                     result = {
                         'content': results['documents'][0][i],

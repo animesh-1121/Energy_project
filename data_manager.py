@@ -99,6 +99,9 @@ class DataManager:
         if self.consumption_data is None:
             self.load_consumption_data()
         
+        if self.consumption_data is None:
+            return pd.DataFrame()
+            
         df = self.consumption_data.copy()
         
         # Apply filters if specified
@@ -117,6 +120,9 @@ class DataManager:
         """Get outage data with optional filtering"""
         if self.outage_data is None:
             self.load_outage_data()
+            
+        if self.outage_data is None:
+            return pd.DataFrame()
         
         df = self.outage_data.copy()
         
