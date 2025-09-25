@@ -1,0 +1,26 @@
+timestamp,region,cause,duration_hours,customers_affected,estimated_cost
+2025-06-27 03:45:00,North,Weather Related,12.35,18520,11421.20
+2025-06-27 14:22:00,East,Equipment Failure,3.78,15240,2880.72
+2025-06-28 09:15:00,West,Scheduled Maintenance,6.25,32000,10000.00
+2025-06-28 16:30:00,Central,Human Error,1.45,8950,647.75
+2025-06-29 02:18:00,South,Equipment Failure,8.92,22800,10137.60
+2025-06-29 11:45:00,North,Animal Interference,0.33,2500,41.25
+2025-06-30 07:30:00,East,Weather Related,15.67,45000,35257.50
+2025-07-01 13:20:00,West,Equipment Failure,4.25,19200,4080.00
+2025-07-01 20:45:00,Central,Human Error,2.15,12400,1333.00
+2025-07-02 05:10:00,South,Scheduled Maintenance,7.50,28500,10687.50
+2025-07-03 14:35:00,North,Weather Related,24.80,35000,43400.00
+2025-07-04 08:00:00,East,Equipment Failure,6.12,16800,5140.80
+2025-07-05 17:25:00,West,Animal Interference,1.25,4800,300.00
+2025-07-06 12:40:00,Central,Weather Related,18.33,52000,47508.00
+2025-07-07 04:55:00,South,Human Error,0.75,6200,232.50
+2025-07-08 19:10:00,North,Equipment Failure,9.45,25600,12096.00
+2025-07-09 10:30:00,East,Scheduled Maintenance,5.80,21000,6090.00
+2025-07-10 15:15:00,West,Weather Related,31.25,64000,100000.00
+2025-07-11 06:40:00,Central,Equipment Failure,7.20,18900,6804.00
+2025-07-12 21:05:00,South,Animal Interference,0.95,3800,180.25
+2025-07-13 13:50:00,North,Human Error,3.60,14200,2556.00
+2025-07-14 09:25:00,East,Weather Related,22.15,41500,45911.25
+2025-07-15 16:30:00,West,Equipment Failure,5.35,20800,5564.00
+2025-07-16 11:45:00,Central,Scheduled Maintenance,4.25,15600,3315.00
+2025-07-17 18:20:00,South,Weather Related,14.80,33750,24975.00

@@ -1,0 +1,15 @@
+[project]
+name = "repl-nix-workspace"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.11"
+dependencies = [
+    "chromadb>=1.1.0",
+    "numpy>=2.3.3",
+    "pandas>=2.3.2",
+    "pathlib2>=2.3.7.post1",
+    "plotly>=6.3.0",
+    "scikit-learn>=1.7.2",
+    "scipy>=1.16.2",
+    "streamlit>=1.50.0",
+]
