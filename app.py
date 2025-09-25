@@ -4,6 +4,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 from datetime import datetime, timedelta
 import os
+import time
 
 from agents.data_agent import DataAgent
 from agents.analysis_agent import AnalysisAgent
@@ -11,11 +12,17 @@ from agents.report_agent import ReportAgent
 from data_manager import DataManager
 from vector_store import VectorStore
 from sample_data_generator import generate_sample_data
+from session_manager import StreamlitSessionManager
+from advanced_analytics import TemperatureAnalyzer, AnomalyDetector
 
 # Initialize session state
 if 'initialized' not in st.session_state:
     st.session_state.initialized = False
     st.session_state.chat_history = []
+
+# Initialize session manager
+if 'session_manager' not in st.session_state:
+    st.session_state.session_manager = StreamlitSessionManager()
 
 def initialize_system():
     """Initialize the multi-agent system"""
@@ -133,11 +140,23 @@ def main():
             # Add to chat history
             st.session_state.chat_history.append({"role": "user", "content": query})
             
+            # Track query start time
+            start_time = time.time()
+            
             # Process query
             response = process_query(query)
             
             if response:
+                execution_time = time.time() - start_time
                 st.session_state.chat_history.append({"role": "assistant", "content": response})
+                
+                # Save to persistent history
+                st.session_state.session_manager.save_query_to_history(
+                    query_text=query,
+                    query_type="energy_analysis",
+                    response_data={"response": response},
+                    execution_time=execution_time
+                )
         
         # Chat history
         st.header("Conversation History")
