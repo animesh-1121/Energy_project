@@ -9,7 +9,10 @@ dependencies = [
     "pandas>=2.3.2",
     "pathlib2>=2.3.7.post1",
     "plotly>=6.3.0",
+    "psycopg2-binary>=2.9.10",
+    "python-pptx>=1.0.2",
     "scikit-learn>=1.7.2",
     "scipy>=1.16.2",
+    "sqlalchemy>=2.0.43",
     "streamlit>=1.50.0",
 ]

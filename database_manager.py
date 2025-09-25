@@ -44,10 +44,10 @@ class DatabaseManager:
         try:
             conn = self._get_connection()
             with conn.cursor() as cur:
-                # Create users table
+                # Create users table with proper UUID handling
                 cur.execute("""
                     CREATE TABLE IF NOT EXISTS users (
-                        user_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                        user_id UUID PRIMARY KEY,
                         username VARCHAR(100) UNIQUE,
                         email VARCHAR(255),
                         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -57,10 +57,10 @@ class DatabaseManager:
                     )
                 """)
                 
-                # Create query_history table
+                # Create query_history table with proper UUID handling
                 cur.execute("""
                     CREATE TABLE IF NOT EXISTS query_history (
-                        query_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                        query_id UUID PRIMARY KEY,
                         user_id UUID REFERENCES users(user_id) ON DELETE CASCADE,
                         session_id VARCHAR(255),
                         query_text TEXT NOT NULL,
@@ -73,10 +73,10 @@ class DatabaseManager:
                     )
                 """)
                 
-                # Create saved_analyses table
+                # Create saved_analyses table with proper UUID handling
                 cur.execute("""
                     CREATE TABLE IF NOT EXISTS saved_analyses (
-                        analysis_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                        analysis_id UUID PRIMARY KEY,
                         user_id UUID REFERENCES users(user_id) ON DELETE CASCADE,
                         analysis_name VARCHAR(255) NOT NULL,
                         analysis_type VARCHAR(100),
@@ -107,7 +107,7 @@ class DatabaseManager:
                 # Create system_metrics table for monitoring
                 cur.execute("""
                     CREATE TABLE IF NOT EXISTS system_metrics (
-                        metric_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                        metric_id UUID PRIMARY KEY,
                         metric_name VARCHAR(100) NOT NULL,
                         metric_value NUMERIC,
                         metric_data JSONB,
@@ -155,14 +155,15 @@ class UserManager:
                 
                 # Create new user
                 user_data = {
+                    'user_id': str(uuid.uuid4()),
                     'username': username or f"user_{session_id[:8]}",
                     'email': email,
                     'session_data': json.dumps({'session_id': session_id})
                 }
                 
                 cur.execute("""
-                    INSERT INTO users (username, email, session_data)
-                    VALUES (%(username)s, %(email)s, %(session_data)s)
+                    INSERT INTO users (user_id, username, email, session_data)
+                    VALUES (%(user_id)s, %(username)s, %(email)s, %(session_data)s)
                     ON CONFLICT (username) DO UPDATE SET
                         last_active = CURRENT_TIMESTAMP,
                         session_data = %(session_data)s
@@ -252,6 +253,7 @@ class QueryHistoryManager:
                 query_hash = hashlib.md5(query_text.encode()).hexdigest()
                 
                 query_data = {
+                    'query_id': str(uuid.uuid4()),
                     'user_id': user_id,
                     'session_id': session_id,
                     'query_text': query_text,
@@ -264,9 +266,9 @@ class QueryHistoryManager:
                 
                 cur.execute("""
                     INSERT INTO query_history 
-                    (user_id, session_id, query_text, query_type, response_data, 
+                    (query_id, user_id, session_id, query_text, query_type, response_data, 
                      analysis_results, execution_time, query_hash)
-                    VALUES (%(user_id)s, %(session_id)s, %(query_text)s, %(query_type)s,
+                    VALUES (%(query_id)s, %(user_id)s, %(session_id)s, %(query_text)s, %(query_type)s,
                             %(response_data)s, %(analysis_results)s, %(execution_time)s, %(query_hash)s)
                     RETURNING *
                 """, query_data)
@@ -365,6 +367,7 @@ class SavedAnalysisManager:
             conn = self.db._get_connection()
             with conn.cursor() as cur:
                 analysis_data = {
+                    'analysis_id': str(uuid.uuid4()),
                     'user_id': user_id,
                     'analysis_name': analysis_name,
                     'analysis_type': analysis_type or 'general',
@@ -376,9 +379,9 @@ class SavedAnalysisManager:
                 
                 cur.execute("""
                     INSERT INTO saved_analyses 
-                    (user_id, analysis_name, analysis_type, data_context, 
+                    (analysis_id, user_id, analysis_name, analysis_type, data_context, 
                      analysis_results, visualization_config, tags)
-                    VALUES (%(user_id)s, %(analysis_name)s, %(analysis_type)s, 
+                    VALUES (%(analysis_id)s, %(user_id)s, %(analysis_name)s, %(analysis_type)s, 
                             %(data_context)s, %(analysis_results)s, %(visualization_config)s, %(tags)s)
                     RETURNING *
                 """, analysis_data)
@@ -443,11 +446,12 @@ class SystemMetricsManager:
         try:
             conn = self.db._get_connection()
             with conn.cursor() as cur:
+                metric_id = str(uuid.uuid4())
                 cur.execute("""
-                    INSERT INTO system_metrics (metric_name, metric_value, metric_data, category)
-                    VALUES (%s, %s, %s, %s)
+                    INSERT INTO system_metrics (metric_id, metric_name, metric_value, metric_data, category)
+                    VALUES (%s, %s, %s, %s, %s)
                     RETURNING *
-                """, (metric_name, metric_value, Json(metric_data) if metric_data else None, category))
+                """, (metric_id, metric_name, metric_value, Json(metric_data) if metric_data else None, category))
                 
                 metric = cur.fetchone()
                 conn.commit()
