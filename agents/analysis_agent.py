@@ -5,6 +5,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.cluster import KMeans
 import logging
 from datetime import datetime, timedelta
+from advanced_analytics import TemperatureAnalyzer, AnomalyDetector
 
 class AnalysisAgent:
     """
@@ -15,6 +16,8 @@ class AnalysisAgent:
     def __init__(self, data_manager):
         self.data_manager = data_manager
         self.logger = logging.getLogger(__name__)
+        self.temperature_analyzer = TemperatureAnalyzer()
+        self.anomaly_detector = AnomalyDetector()
     
     def analyze(self, query, data_context, text_context):
         """
@@ -48,7 +51,13 @@ class AnalysisAgent:
                 analysis_result['results'] = self._perform_comparison(data_context, query_lower)
             
             elif 'anomaly' in query_lower or 'unusual' in query_lower:
-                analysis_result['results'] = self._detect_anomalies(data_context)
+                analysis_result['results'] = self._detect_advanced_anomalies(data_context)
+                
+            elif 'temperature' in query_lower or 'weather' in query_lower:
+                analysis_result['results'] = self._analyze_temperature_patterns(data_context)
+                
+            elif 'predict' in query_lower or 'forecast' in query_lower:
+                analysis_result['results'] = self._generate_predictions(data_context)
             
             else:
                 # Default comprehensive analysis
@@ -212,9 +221,17 @@ class AnalysisAgent:
             # Calculate correlations
             correlation_results = {}
             if len(merged) > 1:
-                correlation_results['demand_outage_count'] = merged['mean'].corr(merged['outage_count'])
-                correlation_results['demand_outage_duration'] = merged['mean'].corr(merged['duration_hours'])
-                correlation_results['peak_demand_outages'] = merged['max'].corr(merged['outage_count'])
+                try:
+                    mean_demand = pd.Series(merged['mean'].values)
+                    max_demand = pd.Series(merged['max'].values)
+                    outage_count = pd.Series(merged['outage_count'].values)
+                    duration_hours = pd.Series(merged['duration_hours'].values)
+                    
+                    correlation_results['demand_outage_count'] = mean_demand.corr(outage_count)
+                    correlation_results['demand_outage_duration'] = mean_demand.corr(duration_hours)
+                    correlation_results['peak_demand_outages'] = max_demand.corr(outage_count)
+                except Exception as corr_error:
+                    self.logger.warning(f"Error calculating correlations: {corr_error}")
             
             return {'outage_demand_correlation': correlation_results}
             
@@ -392,3 +409,174 @@ class AnalysisAgent:
             insights.append("Analysis completed successfully")
         
         return insights
+    
+    def _analyze_temperature_patterns(self, data_context):
+        """Advanced temperature pattern analysis using TemperatureAnalyzer"""
+        results = {}
+        
+        if 'filtered_consumption' in data_context:
+            consumption_data = data_context['filtered_consumption']
+            if consumption_data is not None and not consumption_data.empty:
+                # Use advanced temperature analyzer
+                temp_analysis = self.temperature_analyzer.analyze_temperature_patterns(consumption_data)
+                results['temperature_analysis'] = temp_analysis
+                
+                # Add summary insights
+                if temp_analysis:
+                    results['temperature_summary'] = self._summarize_temperature_analysis(temp_analysis)
+        
+        return results
+    
+    def _detect_advanced_anomalies(self, data_context):
+        """Advanced anomaly detection using AnomalyDetector"""
+        results = {}
+        
+        if 'filtered_consumption' in data_context:
+            consumption_data = data_context['filtered_consumption']
+            if consumption_data is not None and not consumption_data.empty:
+                # Use advanced anomaly detector
+                anomaly_analysis = self.anomaly_detector.detect_demand_anomalies(consumption_data)
+                results['anomaly_detection'] = anomaly_analysis
+                
+                # Add summary insights
+                if anomaly_analysis:
+                    results['anomaly_summary'] = self._summarize_anomaly_analysis(anomaly_analysis)
+        
+        return results
+    
+    def _generate_predictions(self, data_context):
+        """Generate predictions using advanced analytics"""
+        results = {}
+        
+        if 'filtered_consumption' in data_context:
+            consumption_data = data_context['filtered_consumption']
+            if consumption_data is not None and not consumption_data.empty:
+                # Temperature-based predictions
+                temp_analysis = self.temperature_analyzer.analyze_temperature_patterns(consumption_data)
+                if temp_analysis and 'predictions' in temp_analysis:
+                    results['temperature_predictions'] = temp_analysis['predictions']
+                
+                # Trend-based predictions
+                trend_analysis = self._analyze_trends(data_context)
+                if trend_analysis:
+                    results['trend_predictions'] = self._generate_trend_predictions(trend_analysis, consumption_data)
+        
+        return results
+    
+    def _summarize_temperature_analysis(self, temp_analysis):
+        """Summarize temperature analysis results"""
+        summary = {
+            'key_insights': [],
+            'correlations': {},
+            'predictions_available': False
+        }
+        
+        try:
+            # Extract key temperature statistics
+            if 'temperature_stats' in temp_analysis:
+                stats = temp_analysis['temperature_stats']
+                summary['key_insights'].append(
+                    f"Temperature range: {stats.get('min', 0):.1f}°F to {stats.get('max', 0):.1f}°F"
+                )
+                summary['key_insights'].append(
+                    f"Extreme weather days: {stats.get('extreme_hot_days', 0)} hot days, {stats.get('extreme_cold_days', 0)} cold days"
+                )
+            
+            # Extract correlation information
+            if 'demand_temperature_correlation' in temp_analysis:
+                corr_data = temp_analysis['demand_temperature_correlation']
+                summary['correlations'] = {
+                    'linear': corr_data.get('linear_correlation', 0),
+                    'cooling': corr_data.get('cooling_correlation', 0),
+                    'heating': corr_data.get('heating_correlation', 0)
+                }
+                
+                strength = corr_data.get('correlation_strength', 'Unknown')
+                summary['key_insights'].append(f"Temperature-demand correlation: {strength}")
+            
+            # Check predictions availability
+            if 'predictions' in temp_analysis:
+                pred_data = temp_analysis['predictions']
+                summary['predictions_available'] = pred_data.get('prediction_ready', False)
+                if summary['predictions_available']:
+                    performance = pred_data.get('model_performance', {})
+                    accuracy = performance.get('accuracy', 'Unknown')
+                    summary['key_insights'].append(f"Prediction model accuracy: {accuracy}")
+            
+        except Exception as e:
+            self.logger.error(f"Error summarizing temperature analysis: {str(e)}")
+        
+        return summary
+    
+    def _summarize_anomaly_analysis(self, anomaly_analysis):
+        """Summarize anomaly detection results"""
+        summary = {
+            'total_anomalies': 0,
+            'anomaly_level': 'Low',
+            'key_findings': [],
+            'recommendations': []
+        }
+        
+        try:
+            if 'summary' in anomaly_analysis:
+                summary_data = anomaly_analysis['summary']
+                summary['total_anomalies'] = summary_data.get('total_anomalies_detected', 0)
+                summary['anomaly_level'] = summary_data.get('anomaly_level', 'Low')
+                summary['recommendations'] = summary_data.get('recommendations', [])
+            
+            # Extract key findings from different detection methods
+            if 'statistical_anomalies' in anomaly_analysis:
+                stat_data = anomaly_analysis['statistical_anomalies']
+                iqr_count = stat_data.get('iqr_anomalies', 0)
+                if iqr_count > 0:
+                    summary['key_findings'].append(f"Statistical anomalies detected: {iqr_count}")
+            
+            if 'ml_anomalies' in anomaly_analysis and 'total_anomalies' in anomaly_analysis['ml_anomalies']:
+                ml_count = anomaly_analysis['ml_anomalies']['total_anomalies']
+                if ml_count > 0:
+                    summary['key_findings'].append(f"ML-detected anomalies: {ml_count}")
+            
+            if 'time_series_anomalies' in anomaly_analysis:
+                ts_data = anomaly_analysis['time_series_anomalies']
+                sudden_changes = ts_data.get('sudden_changes', 0)
+                if sudden_changes > 0:
+                    summary['key_findings'].append(f"Sudden demand changes: {sudden_changes}")
+            
+        except Exception as e:
+            self.logger.error(f"Error summarizing anomaly analysis: {str(e)}")
+        
+        return summary
+    
+    def _generate_trend_predictions(self, trend_analysis, consumption_data):
+        """Generate simple trend-based predictions"""
+        predictions = {}
+        
+        try:
+            if 'trend_analysis' in trend_analysis:
+                trend_data = trend_analysis['trend_analysis']
+                slope = trend_data.get('slope', 0)
+                r_squared = trend_data.get('r_squared', 0)
+                
+                if r_squared > 0.3:  # Only generate predictions for meaningful trends
+                    current_demand = consumption_data['demand_mw'].iloc[-1] if not consumption_data.empty else 0
+                    
+                    # Simple linear extrapolation
+                    hours_ahead = [24, 48, 168]  # 1 day, 2 days, 1 week
+                    
+                    for hours in hours_ahead:
+                        predicted_demand = current_demand + (slope * hours)
+                        period_name = f"{hours // 24} day{'s' if hours > 24 else ''}" if hours < 168 else "1 week"
+                        
+                        predictions[f'{period_name}_ahead'] = {
+                            'predicted_demand': max(predicted_demand, 0),  # Ensure positive
+                            'confidence': 'High' if r_squared > 0.7 else 'Medium',
+                            'trend_direction': trend_data.get('trend_direction', 'stable')
+                        }
+                
+                predictions['trend_strength'] = trend_data.get('trend_strength', 0)
+                predictions['model_r_squared'] = r_squared
+            
+        except Exception as e:
+            self.logger.error(f"Error generating trend predictions: {str(e)}")
+        
+        return predictions
