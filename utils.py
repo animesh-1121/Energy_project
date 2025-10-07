@@ -7,6 +7,89 @@ import numpy as np
 from datetime import datetime, timedelta
 import re
 import logging
+import os
+
+try:
+	import google.generativeai as genai
+except Exception:
+	genai = None
+
+try:
+	from langchain_community.llms import Ollama as LangchainOllama
+except Exception:
+	LangchainOllama = None
+
+
+class GeminiClient:
+	"""Thin wrapper around Google Generative AI client."""
+
+	def __init__(self, api_key: str | None = None, model_name: str = "gemini-1.5-pro"):
+		self.logger = logging.getLogger(__name__)
+		self.api_key = api_key or os.getenv("GEMINI_API_KEY")
+		self.model_name = model_name
+		self._model = None
+		self._configured = False
+		self._configure()
+
+	def _configure(self) -> None:
+		if not self.api_key or not genai:
+			self.logger.warning("Gemini not configured: missing api key or package")
+			return
+		try:
+			genai.configure(api_key=self.api_key)
+			self._model = genai.GenerativeModel(self.model_name)
+			self._configured = True
+		except Exception as e:
+			self.logger.error(f"Failed to configure Gemini: {e}")
+
+	def available(self) -> bool:
+		return bool(self._configured and self._model)
+
+	def generate(self, prompt: str) -> str:
+		if not self.available():
+			return ""
+		try:
+			resp = self._model.generate_content(prompt)
+			return getattr(resp, "text", "") or ""
+		except Exception as e:
+			self.logger.error(f"Gemini generation error: {e}")
+			return ""
+
+
+class OllamaClient:
+	"""Thin wrapper around a local Ollama model via LangChain community LLM."""
+
+	def __init__(self, model_name: str = None, base_url: str | None = None, temperature: float = 0.2):
+		self.logger = logging.getLogger(__name__)
+		self.model_name = model_name or os.getenv("OLLAMA_MODEL", "llama3.1")
+		self.base_url = base_url or os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+		self.temperature = temperature
+		self._llm = None
+		self._configured = False
+		self._configure()
+
+	def _configure(self) -> None:
+		if not LangchainOllama:
+			self.logger.warning("Ollama client not available: langchain_community not installed")
+			return
+		try:
+			self._llm = LangchainOllama(model=self.model_name, base_url=self.base_url, temperature=self.temperature)
+			self._configured = True
+		except Exception as e:
+			self.logger.error(f"Failed to configure Ollama client: {e}")
+
+	def available(self) -> bool:
+		return bool(self._configured and self._llm)
+
+	def generate(self, prompt: str) -> str:
+		if not self.available():
+			return ""
+		try:
+			return self._llm.invoke(prompt)  # LangChain LLM interface
+		except Exception as e:
+			self.logger.error(f"Ollama generation error: {e}")
+			return ""
+
 
 def setup_logging(level=logging.INFO):
     """Set up logging configuration"""

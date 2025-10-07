@@ -11,6 +11,86 @@ from agents.analysis_agent import AnalysisAgent
 from agents.report_agent import ReportAgent
 from data_manager import DataManager
 from vector_store import VectorStore
+from utils import GeminiClient
+from utils import OllamaClient
+
+def initialize_system():
+    """Initialize the multi-agent system"""
+    try:
+        # Generate sample data if it doesn't exist
+        if not os.path.exists('data/consumption_logs.csv'):
+            with st.spinner("Generating sample data..."):
+                generate_sample_data()
+        
+        # Initialize components
+        with st.spinner("Initializing system components..."):
+            st.session_state.data_manager = DataManager()
+            st.session_state.vector_store = VectorStore()
+            
+            # Initialize agents
+            st.session_state.data_agent = DataAgent(st.session_state.data_manager)
+            st.session_state.analysis_agent = AnalysisAgent(st.session_state.data_manager)
+
+            # LLM client (prefer local Ollama; fallback to Gemini if configured)
+            try:
+                st.session_state.llm = OllamaClient()
+            except Exception:
+                st.session_state.llm = None
+            if not getattr(st.session_state, 'llm', None) or not st.session_state.llm.available():
+                api_key = os.getenv("GEMINI_API_KEY") or (st.secrets.get("GEMINI_API_KEY", "") if hasattr(st, "secrets") else None)
+                st.session_state.llm = GeminiClient(api_key=api_key)
+            st.session_state.report_agent = ReportAgent(llm=st.session_state.llm)
+            
+            # Load data
+            st.session_state.data_agent.load_data()
+            st.session_state.vector_store.load_documents()
+            
+        st.session_state.initialized = True
+        st.success("System initialized successfully!")
+        
+    except Exception as e:
+        st.error(f"Failed to initialize system: {str(e)}")
+        return False
+    
+    return True
+# ...existing code...
+
+def process_query(query):
+    """Process user query through the multi-agent system"""
+    try:
+        with st.spinner("Retrieving relevant data..."):
+            data_context = st.session_state.data_agent.process_query(query)
+        text_context = st.session_state.vector_store.search(query, k=3)
+
+        # Build a concise prompt combining user query + structured context
+        prompt = f"""
+User question:
+{query}
+
+Structured data summary (first rows / key stats):
+{data_context.get('summary', '') if isinstance(data_context, dict) else str(data_context)}
+
+Relevant documents / notes:
+{text_context}
+
+Instruction: Analyze the dataset context and provide:
+- Short answer (1-3 sentences)
+- Suggested plots (x,y and aggregation)
+- Optional pandas code snippet to reproduce results
+
+Respond in JSON with fields: answer, plots, pandas_snippet
+"""
+        with st.spinner("Querying Gemini LLM..."):
+            llm_response = st.session_state.llm.generate(prompt)
+
+        # Optionally parse JSON output from llm_response and run the suggested pandas code / plots
+        # For simple flow, display LLM answer and run local analysis for charts
+        return llm_response
+
+    except Exception as e:
+        st.error(f"Error processing query: {str(e)}")
+        return None
+# ...existing code...
 from sample_data_generator import generate_sample_data
 from session_manager import StreamlitSessionManager
 from advanced_analytics import TemperatureAnalyzer, AnomalyDetector
@@ -58,9 +138,20 @@ def initialize_system():
     
     return True
 
+# ...existing code...
+# ...existing code...
 def process_query(query):
     """Process user query through the multi-agent system"""
     try:
+        # Ensure LLM client exists (lazy init)
+        if 'llm' not in st.session_state:
+            try:
+                from utils import OllamaClient
+                st.session_state.llm = OllamaClient()
+            except Exception as e:
+                st.error("LLM client not initialized. Ensure Ollama is running (ollama serve) and a model is pulled (e.g., ollama pull llama3.1). Error: " + str(e))
+                return None
+
         # Step 1: Data Agent - Retrieve and validate data
         with st.spinner("Retrieving relevant data..."):
             data_context = st.session_state.data_agent.process_query(query)
@@ -68,23 +159,24 @@ def process_query(query):
         # Step 2: Vector search for unstructured data
         text_context = st.session_state.vector_store.search(query, k=3)
         
-        # Step 3: Analysis Agent - Perform analysis
-        with st.spinner("Analyzing data..."):
-            analysis_result = st.session_state.analysis_agent.analyze(
-                query, data_context, text_context
-            )
-        
-        # Step 4: Report Agent - Generate response
-        with st.spinner("Generating report..."):
-            response = st.session_state.report_agent.generate_response(
-                query, data_context, analysis_result
-            )
-        
-        return response
-        
+        # Build prompt and log it
+        prompt = f"""User question:
+{query}
+
+Structured summary:
+{data_context.get('summary', '') if isinstance(data_context, dict) else str(data_context)}
+
+Docs:
+{text_context}
+"""
+        with st.spinner("Querying LLM (Ollama)..."):
+            llm_response = st.session_state.llm.generate(prompt)
+        return llm_response
+
     except Exception as e:
         st.error(f"Error processing query: {str(e)}")
         return None
+# ...existing code...
 
 def main():
     st.set_page_config(

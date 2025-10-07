@@ -8,8 +8,10 @@ class ReportAgent:
     and decision support summaries from analysis results.
     """
     
-    def __init__(self):
+    def __init__(self, llm=None):
         self.logger = logging.getLogger(__name__)
+        # Optional LLM client (e.g., Gemini). Must expose available() and generate(prompt) -> str
+        self.llm = llm
     
     def generate_response(self, query, data_context, analysis_result):
         """
@@ -17,6 +19,16 @@ class ReportAgent:
         Converts technical analysis into decision-support language.
         """
         try:
+            # If an LLM client is available (Ollama or Gemini), attempt LLM response first
+            if getattr(self, 'llm', None) and hasattr(self.llm, 'available') and self.llm.available():
+                try:
+                    prompt = self._build_llm_prompt(query, data_context, analysis_result)
+                    llm_text = self.llm.generate(prompt)
+                    if llm_text:
+                        return llm_text
+                except Exception as llm_err:
+                    self.logger.warning(f"LLM generation failed, falling back to template: {llm_err}")
+
             response = {
                 'summary': self._generate_summary(query, analysis_result),
                 'key_findings': self._extract_key_findings(analysis_result),
@@ -31,6 +43,32 @@ class ReportAgent:
         except Exception as e:
             self.logger.error(f"Error generating response: {str(e)}")
             return f"I encountered an error while analyzing your query: {str(e)}"
+
+    def _build_llm_prompt(self, query, data_context, analysis_result):
+        """Create a concise LLM prompt grounded in the provided data context."""
+        try:
+            # Summarize structured context
+            consumption_summary = data_context.get('consumption_summary', {}) if isinstance(data_context, dict) else {}
+            outage_summary = data_context.get('outage_summary', {}) if isinstance(data_context, dict) else {}
+            time_desc = data_context.get('time_range', {}).get('description', 'recent period') if isinstance(data_context, dict) else 'recent period'
+
+            prompt = (
+                "You are an energy analytics assistant. Answer using ONLY the provided data context.\n\n"
+                f"User question: {query}\n"
+                f"Time range: {time_desc}\n\n"
+                "Structured context (JSON):\n"
+                f"consumption_summary={consumption_summary}\n"
+                f"outage_summary={outage_summary}\n\n"
+                "Analysis result (JSON-like):\n"
+                f"{analysis_result}\n\n"
+                "Instructions:\n"
+                "- Provide a short, factual answer grounded in the data (2-4 sentences).\n"
+                "- List up to 3 key findings with specific numbers.\n"
+                "- Give 1-2 actionable recommendations if applicable.\n"
+            )
+            return prompt
+        except Exception:
+            return f"User question: {query}\nContext: {data_context}\nAnalysis: {analysis_result}"
     
     def _generate_summary(self, query, analysis_result):
         """Generate a concise summary of the analysis"""
